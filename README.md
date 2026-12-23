@@ -9,3 +9,4 @@ Place https://github.com/PlayFab/PlayFabMultiplayer/releases/tag/v1.8.4 inside p
 - Do not use it for piracy!
 - Source Code contains less code than the releases
 - Untested
+  
