@@ -317,6 +317,14 @@ void validate(void(*cbk)()) {
       { cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V"), (void*)OnRequestFailed2 },
       { cryptstring("OnRequestCompleted"), cryptstring("(JLjava/lang/String;)V"), (void*)OnRequestFailed }
     });
+    auto restore = [&] {
+      env->UnregisterNatives(HttpClientRequest);
+      registerNativesFromGame(env, HttpClientRequest, std::initializer_list<JNINativeMethod> {
+        {cryptstring("OnRequestCompleted"), cryptstring("(JLcom/xbox/httpclient/HttpClientResponse;)V")},
+        {cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;)V")},
+        {cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V")}
+      });
+    };
 
     playapi::device_info device;
     device.config_native_platforms = {
@@ -333,6 +341,7 @@ ARCH_FOLDER
     (void (*)(void (*onsuccess)(GoogleCredentials creds), void (*onfailure)(const char* error)))dlsym_ptr(mcpelauncher_mod, cryptstring("mcpelauncher_request_google_credentials"));
     if(!mcpelauncher_request_google_credentials) {
       IF_DEBUG(std::cout << cryptstring("mcpelauncher_request_google_credentials not found") << std::endl);
+      restore();
       return 0;
     }
 
@@ -349,6 +358,7 @@ ARCH_FOLDER
         IF_DEBUG(std::cout << cryptstring("call original") << std::endl);
         jint ret = orginal_JNI_OnLoad(vm, reserved);
       }
+      restore();
       return 0;
     }
     login = nullptr;
@@ -484,12 +494,7 @@ Dl_info info;
       }, [](std::exception_ptr ptr) {});
     }, [](std::exception_ptr ptr) {});
     
-    env->UnregisterNatives(HttpClientRequest);
-    registerNativesFromGame(env, HttpClientRequest, std::initializer_list<JNINativeMethod> {
-      {cryptstring("OnRequestCompleted"), cryptstring("(JLcom/xbox/httpclient/HttpClientResponse;)V")},
-      {cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;)V")},
-      {cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V")}
-    });
+    restore();
     if(vm != nullptr) {
       IF_DEBUG(std::cout << cryptstring("call original") << std::endl);
       jint ret = orginal_JNI_OnLoad(vm, reserved);
