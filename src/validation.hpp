@@ -304,6 +304,10 @@ void validate(void(*cbk)()) {
             }
         }
     }
+    if(doNotAskAgain) {
+      return vm != nullptr ? orginal_JNI_OnLoad(vm, reserved) : 0;
+    }
+    doNotAskAgain = true;
     if(vm != nullptr) {
       JNIEnv* env = nullptr;
       vm->GetEnv((void**)&env, JNI_VERSION_1_6);
@@ -492,8 +496,20 @@ ARCH_FOLDER
             token_file << OUR_ENCRYPTED_TOKEN;
             token_file.close();
             callback();
-        }, [](std::exception_ptr ptr) {});
-      }, [](std::exception_ptr ptr) {});
+        }, [](std::exception_ptr ptr) {
+          try {
+            std::rethrow_exception(ptr);
+          } catch (const std::exception& e) {
+            std::cout << "mcpelauncher-updates: " << e.what() << std::endl;
+          }
+        });
+      }, [](std::exception_ptr ptr) {
+          try {
+            std::rethrow_exception(ptr);
+          } catch (const std::exception& e) {
+            std::cout << "mcpelauncher-updates: " << e.what() << std::endl;
+          }
+        });
     } catch (const std::exception& e) {
       std::cout << "mcpelauncher-updates: " << e.what() << std::endl;
       doNotAskAgain = true;
