@@ -315,7 +315,7 @@ void validate(void(*cbk)()) {
     registerNatives(env, HttpClientRequest, std::initializer_list<JNINativeMethod> {
       { cryptstring("OnRequestCompleted"), cryptstring("(JLcom/xbox/httpclient/HttpClientResponse;)V"), (void*)OnRequestCompleted },
       { cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V"), (void*)OnRequestFailed2 },
-      { cryptstring("OnRequestCompleted"), cryptstring("(JLjava/lang/String;)V"), (void*)OnRequestFailed }
+      { cryptstring("OnRequestFailed"), cryptstring("(JLjava/lang/String;)V"), (void*)OnRequestFailed }
     });
     auto restore = [&] {
       env->UnregisterNatives(HttpClientRequest);
