@@ -71,12 +71,9 @@ std::string login_api::handle_response(http_response& resp, login_request const&
         i = k + 1;
     }
     if (respValMap.count("Error") > 0)
-    {} //    throw std::runtime_error("Login error: " + respValMap.at("Error"));
+        throw std::runtime_error("Login error (HTTP " + std::to_string(resp.get_status_code()) + "): " + respValMap.at("Error"));
     if (respValMap.count("Auth") <= 0) {
-        std::stringstream errormsg;
-        errormsg << "No auth cookie field returned with statuscode:  " << resp.get_status_code();
-        errormsg << ", body:\n" << body;
-        {} //throw std::runtime_error(errormsg.str().data());
+        throw std::runtime_error("No auth field in login response (HTTP " + std::to_string(resp.get_status_code()) + ")");
     }
 
     auto auth_val = respValMap.at("Auth");
@@ -92,12 +89,12 @@ std::string login_api::handle_response(http_response& resp, login_request const&
     cache.cache(request.service, request.app, auth_val, expires);
     if (request.via_password || request.is_access_token) {
         if (respValMap.count("Token") <= 0)
-        {} //    throw std::runtime_error("No Oauth2 token returned");
+            throw std::runtime_error("No Oauth2 token returned");
         set_token(request.email, respValMap.at("Token"));
     }
     if (request.is_access_token) {
         if (respValMap.count("Email") <= 0)
-        {} //    throw std::runtime_error("No Email returned");
+            throw std::runtime_error("No Email returned");
         this->email = respValMap.at("Email");
     }
     return auth_val;

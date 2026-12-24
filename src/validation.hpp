@@ -363,136 +363,141 @@ ARCH_FOLDER
     }
     login = nullptr;
 
-    playapi::checkin_api checkin(device);
-    checkin.add_auth(login_api)->call();
-    device.generate_fields();
-    auto checkin_data = checkin.perform_checkin()->call();
+    try {
+      playapi::checkin_api checkin(device);
+      checkin.add_auth(login_api)->call();
+      device.generate_fields();
+      auto checkin_data = checkin.perform_checkin()->call();
 
-    api.set_auth(login_api)->call();
-    api.set_checkin_data(checkin_data);
+      api.set_auth(login_api)->call();
+      api.set_checkin_data(checkin_data);
 
-    if (api.toc_cookie.length() == 0 || api.device_config_token.length() == 0) {
-        api.fetch_user_settings()->call();
-        auto toc = api.fetch_toc()->call();
-        if (toc.payload().tocresponse().has_cookie())
-            api.toc_cookie = toc.payload().tocresponse().cookie();
+      if (api.toc_cookie.length() == 0 || api.device_config_token.length() == 0) {
+          api.fetch_user_settings()->call();
+          auto toc = api.fetch_toc()->call();
+          if (toc.payload().tocresponse().has_cookie())
+              api.toc_cookie = toc.payload().tocresponse().cookie();
 
-        if (api.fetch_toc()->call().payload().tocresponse().requiresuploaddeviceconfig()) {
-            auto resp = api.upload_device_config()->call();
-            api.device_config_token = resp.payload().uploaddeviceconfigresponse().uploaddeviceconfigtoken();
+          if (api.fetch_toc()->call().payload().tocresponse().requiresuploaddeviceconfig()) {
+              auto resp = api.upload_device_config()->call();
+              api.device_config_token = resp.payload().uploaddeviceconfigresponse().uploaddeviceconfigtoken();
 
-            toc = api.fetch_toc()->call();
-            assert(!toc.payload().tocresponse().requiresuploaddeviceconfig() &&
-                   toc.payload().tocresponse().has_cookie());
-            api.toc_cookie = toc.payload().tocresponse().cookie();
-            if (toc.payload().tocresponse().has_toscontent() && toc.payload().tocresponse().has_tostoken()) {
-                bool allow_marketing_emails = false;
-                auto tos = api.accept_tos(toc.payload().tocresponse().tostoken(), allow_marketing_emails)->call();
-                assert(tos.payload().has_accepttosresponse());
-            }
-        }
-    }
-    api.details("com.mojang.minecraftpe")->call([&api](playapi::proto::finsky::response::ResponseWrapper&& resp) {
-      auto details = resp.payload().detailsresponse().docv2();
-      if(details.details().appdetails().versionstring() == "" || !details.details().appdetails().versioncode()) {
-          return;
-      }
-      auto code = 
-#ifdef __aarch64__
-        972600002
-#else
-        982600002
-#endif
-      ;
-      api.delivery("com.mojang.minecraftpe", code, std::string())->call([](playapi::proto::finsky::response::ResponseWrapper&& resp) {
-          auto dd = resp.payload().deliveryresponse().appdeliverydata();
-          auto url = (dd.has_gzippeddownloadurl() ? dd.gzippeddownloadurl() : dd.downloadurl());
-          IF_DEBUG(std::cout << "Apk Url: " << url << std::endl);
-          if(url.size() == 0) {
-            return;
+              toc = api.fetch_toc()->call();
+              assert(!toc.payload().tocresponse().requiresuploaddeviceconfig() &&
+                     toc.payload().tocresponse().has_cookie());
+              api.toc_cookie = toc.payload().tocresponse().cookie();
+              if (toc.payload().tocresponse().has_toscontent() && toc.payload().tocresponse().has_tostoken()) {
+                  bool allow_marketing_emails = false;
+                  auto tos = api.accept_tos(toc.payload().tocresponse().tostoken(), allow_marketing_emails)->call();
+                  assert(tos.payload().has_accepttosresponse());
+              }
           }
-          for(int i = 0; i < dd.splitdeliverydata().size(); i++) {
-            auto data = dd.splitdeliverydata(i);
-            IF_DEBUG(std::cout << "Id: " << data.id() << std::endl);
-            if(data.has_downloadurl() && (data.id() == "config.x86" || data.id() == "config.x86_64" || data.id() == "config.arm64_v8a")) {
-              IF_DEBUG(std::cout << "Native Url: " << data.downloadurl() << std::endl);
-              auto http_range_get = [&](const std::string &url, uint64_t start, uint64_t end) {
-                auto cookie = dd.downloadauthcookie(0);
-                playapi::http_request req(data.downloadurl());
-                req.set_method(playapi::http_method::GET);
-                req.add_header("Accept-Encoding", "identity");
-                req.add_header("Cookie", cookie.name() + "=" + cookie.value());
-                req.add_header("Range", (std::stringstream() << "bytes=" << start << "-" << end).str());
-                playapi::device_info device;
-                req.set_user_agent("AndroidDownloadManager/" + device.build_version_string + " (Linux; U; Android " +
-                      device.build_version_string + "; " + device.build_model + " Build/" + device.build_id + ")");
+      }
+      api.details("com.mojang.minecraftpe")->call([&api](playapi::proto::finsky::response::ResponseWrapper&& resp) {
+        auto details = resp.payload().detailsresponse().docv2();
+        if(details.details().appdetails().versionstring() == "" || !details.details().appdetails().versioncode()) {
+            return;
+        }
+        auto code = 
+  #ifdef __aarch64__
+          972600002
+  #else
+          982600002
+  #endif
+        ;
+        api.delivery("com.mojang.minecraftpe", code, std::string())->call([](playapi::proto::finsky::response::ResponseWrapper&& resp) {
+            auto dd = resp.payload().deliveryresponse().appdeliverydata();
+            auto url = (dd.has_gzippeddownloadurl() ? dd.gzippeddownloadurl() : dd.downloadurl());
+            IF_DEBUG(std::cout << "Apk Url: " << url << std::endl);
+            if(url.size() == 0) {
+              return;
+            }
+            for(int i = 0; i < dd.splitdeliverydata().size(); i++) {
+              auto data = dd.splitdeliverydata(i);
+              IF_DEBUG(std::cout << "Id: " << data.id() << std::endl);
+              if(data.has_downloadurl() && (data.id() == "config.x86" || data.id() == "config.x86_64" || data.id() == "config.arm64_v8a")) {
+                IF_DEBUG(std::cout << "Native Url: " << data.downloadurl() << std::endl);
+                auto http_range_get = [&](const std::string &url, uint64_t start, uint64_t end) {
+                  auto cookie = dd.downloadauthcookie(0);
+                  playapi::http_request req(data.downloadurl());
+                  req.set_method(playapi::http_method::GET);
+                  req.add_header("Accept-Encoding", "identity");
+                  req.add_header("Cookie", cookie.name() + "=" + cookie.value());
+                  req.add_header("Range", (std::stringstream() << "bytes=" << start << "-" << end).str());
+                  playapi::device_info device;
+                  req.set_user_agent("AndroidDownloadManager/" + device.build_version_string + " (Linux; U; Android " +
+                        device.build_version_string + "; " + device.build_model + " Build/" + device.build_id + ")");
 
-                req.set_follow_location(true);
-                req.set_timeout(0L);
-                std::cout << std::endl << "Starting download...";
-                auto resp = req.perform();
-                std::cout << std::endl << "Finished download?";
-                return resp.get_body();
-              };
+                  req.set_follow_location(true);
+                  req.set_timeout(0L);
+                  std::cout << std::endl << "Starting download...";
+                  auto resp = req.perform();
+                  std::cout << std::endl << "Finished download?";
+                  return resp.get_body();
+                };
 
-              // For brevity assume we know file_size; fetch last 66KiB
-              uint64_t file_size = data.downloadsize();
-              uint64_t tail_start = (file_size > 67000) ? file_size - 67000 : 0;
-              auto tail = http_range_get(url, tail_start, file_size - 1);
-              ssize_t eocd_off = find_eocd_backward((const uint8_t*)tail.data(), tail.size());
-              if(eocd_off < 0){ std::cerr<<"EOCD not found\n"; abort(); }
-              size_t eocd_pos = tail_start + eocd_off;
-              const uint8_t* e = (const uint8_t*)tail.data() + eocd_off;
-              uint32_t cd_size = le32(e + 12);
-              uint32_t cd_offset = le32(e + 16);
-              // 2) fetch central directory
-              auto cd = http_range_get(url, cd_offset, cd_offset + cd_size - 1);
-              // 3) parse first central dir entry (loop in real code)
-              // central dir header signature 0x02014b50
-              size_t p = 0;
-              std::vector<uint8_t> out(0x25000000);
-Dl_info info;
-              dladdr((void*)&find_eocd_backward, &info);
-              std::filesystem::path outPath{std::filesystem::path(info.dli_fname).parent_path() / cryptstring("patches") / "v1.26.0.2/" ARCH_FOLDER};
-              std::filesystem::create_directories(outPath);
-              while(p + 46 <= cd.size()){
-                  if(le32((const uint8_t*)cd.data()+p) != 0x02014b50) break;
-                  uint16_t name_len = uint16_t(cd[p+28]) | (uint16_t(cd[p+29])<<8);
-                  uint16_t extra_len = uint16_t(cd[p+30]) | (uint16_t(cd[p+31])<<8);
-                  uint16_t comment_len = uint16_t(cd[p+32]) | (uint16_t(cd[p+33])<<8);
-                  uint32_t comp_size = le32((const uint8_t*)cd.data()+p+20);
-                  uint32_t local_off = le32((const uint8_t*)cd.data()+p+42);
-                  std::string name((char*)cd.data()+p+46, name_len);
-                  std::cout<<"Entry: "<<name<<" comp_size="<<comp_size<<" local_off="<<local_off<<"\n";
-                  p += 46 + name_len + extra_len + comment_len;
-                  if(name.find("libmaesdk.so") == std::string::npos || name.rfind("lib", 0) != 0 || name.find("libpairipcore.so") != std::string::npos || name.find("libminecraftpe.so") != std::string::npos || name.find("libPlayFabMultiplayer.so") != std::string::npos || comp_size > 0x250000) {
-                    continue;
-                  }
-                  // 4) fetch compressed data by reading local header then data
-                  auto local_hdr = http_range_get(url, local_off, local_off + 30 + name_len - 1);
-                  uint16_t lh_name_len = uint16_t(local_hdr[26]) | (uint16_t(local_hdr[27])<<8);
-                  uint64_t data_start = local_off + 30 + lh_name_len;
-                  auto comp = http_range_get(url, data_start, data_start + comp_size - 1);
-                  // 5) inflate raw deflate
-                  z_stream zs{}; inflateInit2(&zs, -MAX_WBITS);
-                  zs.next_in = (uint8_t*)comp.data(); zs.avail_in = comp.size();
-                  zs.next_out = out.data(); zs.avail_out = out.size();
-                  int r = inflate(&zs, Z_FINISH);
-                  if(r==Z_STREAM_END) std::cout<<"Decompressed "<<(out.size()-zs.avail_out)<<" bytes\n";
-                  inflateEnd(&zs);
-                  FILE* file = fopen((outPath / std::filesystem::path(name).filename()).string().data(), "w");
-                  fwrite(out.data(), sizeof(char), out.size()-zs.avail_out, file);
-                  fclose(file);
+                // For brevity assume we know file_size; fetch last 66KiB
+                uint64_t file_size = data.downloadsize();
+                uint64_t tail_start = (file_size > 67000) ? file_size - 67000 : 0;
+                auto tail = http_range_get(url, tail_start, file_size - 1);
+                ssize_t eocd_off = find_eocd_backward((const uint8_t*)tail.data(), tail.size());
+                if(eocd_off < 0){ std::cerr<<"EOCD not found\n"; abort(); }
+                size_t eocd_pos = tail_start + eocd_off;
+                const uint8_t* e = (const uint8_t*)tail.data() + eocd_off;
+                uint32_t cd_size = le32(e + 12);
+                uint32_t cd_offset = le32(e + 16);
+                // 2) fetch central directory
+                auto cd = http_range_get(url, cd_offset, cd_offset + cd_size - 1);
+                // 3) parse first central dir entry (loop in real code)
+                // central dir header signature 0x02014b50
+                size_t p = 0;
+                std::vector<uint8_t> out(0x25000000);
+  Dl_info info;
+                dladdr((void*)&find_eocd_backward, &info);
+                std::filesystem::path outPath{std::filesystem::path(info.dli_fname).parent_path() / cryptstring("patches") / "v1.26.0.2/" ARCH_FOLDER};
+                std::filesystem::create_directories(outPath);
+                while(p + 46 <= cd.size()){
+                    if(le32((const uint8_t*)cd.data()+p) != 0x02014b50) break;
+                    uint16_t name_len = uint16_t(cd[p+28]) | (uint16_t(cd[p+29])<<8);
+                    uint16_t extra_len = uint16_t(cd[p+30]) | (uint16_t(cd[p+31])<<8);
+                    uint16_t comment_len = uint16_t(cd[p+32]) | (uint16_t(cd[p+33])<<8);
+                    uint32_t comp_size = le32((const uint8_t*)cd.data()+p+20);
+                    uint32_t local_off = le32((const uint8_t*)cd.data()+p+42);
+                    std::string name((char*)cd.data()+p+46, name_len);
+                    std::cout<<"Entry: "<<name<<" comp_size="<<comp_size<<" local_off="<<local_off<<"\n";
+                    p += 46 + name_len + extra_len + comment_len;
+                    if(name.find("libmaesdk.so") == std::string::npos || name.rfind("lib", 0) != 0 || name.find("libpairipcore.so") != std::string::npos || name.find("libminecraftpe.so") != std::string::npos || name.find("libPlayFabMultiplayer.so") != std::string::npos || comp_size > 0x250000) {
+                      continue;
+                    }
+                    // 4) fetch compressed data by reading local header then data
+                    auto local_hdr = http_range_get(url, local_off, local_off + 30 + name_len - 1);
+                    uint16_t lh_name_len = uint16_t(local_hdr[26]) | (uint16_t(local_hdr[27])<<8);
+                    uint64_t data_start = local_off + 30 + lh_name_len;
+                    auto comp = http_range_get(url, data_start, data_start + comp_size - 1);
+                    // 5) inflate raw deflate
+                    z_stream zs{}; inflateInit2(&zs, -MAX_WBITS);
+                    zs.next_in = (uint8_t*)comp.data(); zs.avail_in = comp.size();
+                    zs.next_out = out.data(); zs.avail_out = out.size();
+                    int r = inflate(&zs, Z_FINISH);
+                    if(r==Z_STREAM_END) std::cout<<"Decompressed "<<(out.size()-zs.avail_out)<<" bytes\n";
+                    inflateEnd(&zs);
+                    FILE* file = fopen((outPath / std::filesystem::path(name).filename()).string().data(), "w");
+                    fwrite(out.data(), sizeof(char), out.size()-zs.avail_out, file);
+                    fclose(file);
+                }
               }
             }
-          }
 
-          std::ofstream token_file(cryptstring("/data/data/com.mojang.minecraftpe/mcpelauncher-updates-oss.pass").c_str(), std::ios::binary);
-          token_file << OUR_ENCRYPTED_TOKEN;
-          token_file.close();
-          callback();
+            std::ofstream token_file(cryptstring("/data/data/com.mojang.minecraftpe/mcpelauncher-updates-oss.pass").c_str(), std::ios::binary);
+            token_file << OUR_ENCRYPTED_TOKEN;
+            token_file.close();
+            callback();
+        }, [](std::exception_ptr ptr) {});
       }, [](std::exception_ptr ptr) {});
-    }, [](std::exception_ptr ptr) {});
+    } catch (const std::exception& e) {
+      std::cout << "mcpelauncher-updates: " << e.what() << std::endl;
+      doNotAskAgain = true;
+    }
     
     restore();
     if(vm != nullptr) {
